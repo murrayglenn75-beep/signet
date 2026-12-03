@@ -425,6 +425,43 @@ describe("10. authenticated database isolation", () => {
     expect(receipt.event_type).toBe("change_order.decided");
   });
 
+  it("allows demo workspace reads but cannot approve a pending change order", async () => {
+    const org = "d0000000-0000-0000-0000-000000000001";
+    const engagement = await createEngagement(org, { fixed: false });
+    const changeOrderId = uuid();
+
+    await appendTrusted(org, "change_order", changeOrderId, "change_order.requested", {
+      engagement_id: engagement,
+      description: "Synthetic demo read-only verification",
+      est_hours: 2,
+      est_fee: 500,
+    });
+
+    await expect(sql.begin(async (tx) => {
+      await tx`select set_config('request.jwt.claims', ${JSON.stringify({
+        sub: uuid(), role: "authenticated", org_id: org, demo_mode: true,
+      })}, true)`;
+      await tx`set local role authenticated`;
+      const rows = await tx`
+        select 1 from public.proj_engagements where org_id = ${org}::uuid limit 1
+      `;
+      expect(rows).toHaveLength(1);
+      await tx`
+        select public.decide_change_order_with_receipt(
+          ${org}::uuid, ${changeOrderId}::uuid, 'approve', 2::numeric, 500::numeric, ${uuid()}::uuid
+        )
+      `;
+    })).rejects.toThrow(/demo workspace is read-only/i);
+
+    const [result] = await sql`
+      select count(*)::int as decisions
+      from public.events
+      where org_id = ${org}::uuid and stream_id = ${changeOrderId}::uuid
+        and event_type = 'change_order.decided'
+    `;
+    expect(result.decisions).toBe(0);
+  });
+
   it("denies authenticated direct reads from the events table", async () => {
     const org = uuid();
     const userId = uuid();
