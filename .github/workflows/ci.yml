@@ -29,6 +29,13 @@ jobs:
       - name: Reset database
         run: npx supabase db reset
 
+      - name: Synthetic Auth and PostgREST receipt smoke
+        run: |
+          set -a
+          npx supabase status -o env > "$RUNNER_TEMP/signet-supabase.env"
+          . "$RUNNER_TEMP/signet-supabase.env"
+          set +a
+          node scripts/change-order-http-smoke.mjs
       - name: Test
         run: npm test
 
