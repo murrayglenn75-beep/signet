@@ -162,7 +162,7 @@ export default async function EngagementsPage() {
           </div>
 
           <h1>Engagements</h1>
-          <p><a href="/engagements/export">Download engagement CSV</a></p>
+          <p><a href="/engagements/manage">Manage projects and budgets</a> · <a href="/engagements/export">Download engagement CSV</a></p>
 
           <p>
             Commercial state rebuilt from the append-only event stream.
