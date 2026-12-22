@@ -103,3 +103,53 @@ revoke all on function public.pilot_guard_event() from public, anon, authenticat
 -- rolls back the chain-head change as part of the same transaction.
 create trigger zz_pilot_guard_event before insert on public.events
   for each row execute function public.pilot_guard_event();
+
+-- Narrow, retry-aware entry point for the four pilot input workflows.
+-- Existing append_event remains authoritative; this function derives both
+-- organization and actor from the verified JWT and never accepts them.
+create or replace function public.pilot_submit_event(
+  p_stream_id uuid, p_event_type text, p_payload jsonb
+) returns bigint
+language plpgsql security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  org uuid := (auth.jwt()->>'org_id')::uuid;
+  actor uuid := auth.uid();
+  existing public.events%rowtype;
+  result_seq bigint;
+begin
+  if auth.jwt()->>'role' is distinct from 'authenticated' or org is null or actor is null
+     or coalesce(auth.jwt()->>'demo_mode','false') = 'true' then
+    raise exception 'PILOT_GUARD: authorized non-demo workspace required' using errcode = '42501';
+  end if;
+  if p_stream_id is null or p_event_type is null or p_event_type not in
+    ('engagement.created','budget_line.created','time_entry.logged','change_order.requested') then
+    raise exception 'PILOT_GUARD: unsupported pilot command' using errcode = '22023';
+  end if;
+
+  select * into existing from public.events
+    where org_id = org and stream_id = p_stream_id and event_type = p_event_type;
+  if found then
+    if existing.payload is distinct from p_payload or existing.actor_id is distinct from actor::text then
+      raise exception 'PILOT_GUARD: command ID conflicts with existing entry' using errcode = '23505';
+    end if;
+    return existing.seq;
+  end if;
+
+  begin
+    result_seq := public.append_event(org, split_part(p_event_type,'.',1), p_stream_id,
+      p_event_type, p_payload, 'human', actor::text);
+  exception when unique_violation then
+    select * into existing from public.events
+      where org_id = org and stream_id = p_stream_id and event_type = p_event_type;
+    if not found or existing.payload is distinct from p_payload or existing.actor_id is distinct from actor::text then
+      raise;
+    end if;
+    result_seq := existing.seq;
+  end;
+  return result_seq;
+end;
+$$;
+revoke all on function public.pilot_submit_event(uuid,text,jsonb) from public, anon;
+grant execute on function public.pilot_submit_event(uuid,text,jsonb) to authenticated;
