@@ -23,17 +23,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Generate the staged migration with the installed CLI in CI.
-      # Do not release until the resulting migration is committed.
-      - name: Generate pilot candidate migration
-        run: |
-          npx supabase migration new pilot_event_guard
-          shopt -s nullglob
-          files=(supabase/migrations/*_pilot_event_guard.sql)
-          test "${#files[@]}" -eq 1
-          cp supabase/pilot-event-guard.sql "${files[0]}"
-          echo "Generated migration: ${files[0]}"
-
       - name: Start Supabase
         run: npx supabase start
 
