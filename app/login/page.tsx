@@ -242,6 +242,10 @@ export default function LoginPage() {
               <span>No credentials required</span>
             </div>
 
+            <p style={{ textAlign: "center", fontSize: "0.85rem" }}>
+              <a href="/product">Learn about Signet and request a guided pilot</a>
+            </p>
+
             <div className="divider">
               <span>Authorized access</span>
             </div>
