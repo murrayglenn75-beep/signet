@@ -162,6 +162,7 @@ export default async function EngagementsPage() {
           </div>
 
           <h1>Engagements</h1>
+          <p><a href="/engagements/export">Download engagement CSV</a></p>
 
           <p>
             Commercial state rebuilt from the append-only event stream.
@@ -197,7 +198,7 @@ export default async function EngagementsPage() {
           <article className="metric-card">
             <div>
               <div className="metric-label">
-                Average margin
+                Fee less cost to date
               </div>
 
               <div className="metric-value">
@@ -205,7 +206,7 @@ export default async function EngagementsPage() {
               </div>
 
               <div className="metric-meta">
-                Portfolio weighted by fee
+                Not a forecast of final margin
               </div>
             </div>
 
